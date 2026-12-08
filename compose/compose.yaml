@@ -1,0 +1,52 @@
+services:
+  # consul:
+  #   image: hashicorp/consul:latest
+  #   environment:
+  #     - CONSUL_BIND_INTERFACE=eth0
+  #     - 'consul_local_config={"leave_on_terminate": true}'
+  #   command: agent -server -ui -bind=0.0.0.0 -client=0.0.0.0 -bootstrap -bootstrap-expect=1
+  #   volumes:
+  #     - consul-data:/consul/data
+  #   ports:
+  #     - 8500:8500
+  mysql:
+    image: mysql
+    restart: always
+    ports:
+      - 3306:3306
+    environment:
+      MYSQL_ROOT_PASSWORD: 123qweasdzxc
+  rmq:
+    image: masstransit/rabbitmq
+    restart: always
+    ports:
+      - 5672:5672
+      - 5552:5552
+      - 8071:15671
+      - 8072:15672
+      - 15674:15674 # Web STOMP (upstream of backend-portal /ws/v1/notification)
+    volumes:
+      - ./rabbitmq/conf.d/20-oauth2.conf:/etc/rabbitmq/conf.d/20-oauth2.conf:ro
+      - ./rabbitmq/keys/jwt_notification_public.pem:/etc/rabbitmq/keys/jwt_notification_public.pem:ro
+    command: >
+      bash -c "rabbitmq-plugins enable rabbitmq_stream rabbitmq_stream_management rabbitmq_web_stomp rabbitmq_auth_backend_oauth2 && docker-entrypoint.sh rabbitmq-server"
+  redis:
+    image: redis
+    restart: always
+    ports:
+      - 6379:6379
+  vault:
+    image: hashicorp/vault
+    restart: always
+    ports:
+      - 8200:8200 # backend-portal OIDC_PROVIDER.INTERNAL_IDP (dev mode, in-memory)
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: root
+    cap_add:
+      - IPC_LOCK
+    volumes:
+      - ./vault/entrypoint.sh:/vault-entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/vault-entrypoint.sh"]
+networks: {}
+volumes:
+  consul-data:
